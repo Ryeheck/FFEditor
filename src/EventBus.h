@@ -1,7 +1,6 @@
 #ifndef EVENTBUS_H
 #define EVENTBUS_H
 
-#include "player/Decoder.h"
 #include "player/MediaPlayer.h"
 
 #include <qobject.h>
@@ -42,7 +41,6 @@ signals:
     void durationChanged(qint64 durationMs);
     void decoderFinished();
     void volumeChanged(const float &value);
-    void frameChanged(const AVFramePtr &vFrame);
     void startPlayRequested(const QString &path);
     void playbackChanged(playbackState playback);
     void startEditRequested(const QString &path);
