@@ -4,6 +4,7 @@
 #include "Decoder.h"
 #include "../EventBus.h"
 
+#include <qboxlayout.h>
 #include <qdebug.h>
 #include <qlogging.h>
 #include <qobject.h>
@@ -17,12 +18,17 @@ MediaPlayer::MediaPlayer(QWidget *parent)
     : QWidget(parent)
 {
     m_renderTimer = new QTimer(this);
-    m_video = new VideoWidget();
-    m_video->show();
+    m_video = new VideoWidget(this);
+    
+    QVBoxLayout *mainLayout = new QVBoxLayout(this);
+    mainLayout->setContentsMargins(0, 0, 0, 0);
+    mainLayout->addSpacing(0);
+    mainLayout->addWidget(m_video, 1);
 
     connect(m_renderTimer, &QTimer::timeout, this, &MediaPlayer::processNextFrame);
-
     connect(&EventBus::instance(), &EventBus::decoderFinished, this, &MediaPlayer::cleanupDecoder);
+
+    setMouseTracking(true);
 }
 
 void MediaPlayer::processNextFrame()
