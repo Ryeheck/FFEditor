@@ -42,7 +42,7 @@ public:
         return true;
     }
 
-    bool push(const T &value)
+    bool push(T &&value)
     {
         QMutexLocker locker(&m_mutex);
 
@@ -51,7 +51,7 @@ public:
             return false;
         }
 
-        m_queue.push_back(value);
+        m_queue.push_back(std::move(value));
         m_condNotEmpty.wakeOne();
 
         if (m_sizeExtract)
@@ -68,14 +68,16 @@ public:
         return m_queue.empty();
     }
 
-    bool peek(T &value)
+    int64_t peekPosMs()
     {
         QMutexLocker locker(&m_mutex);
 
-        if (m_queue.empty() || m_abort)  return false;
+        if (m_queue.empty() || m_abort)  return -1;
 
-        value = m_queue.front();
-        return true;
+        const T &value = m_queue.front();
+        if (m_dtsExtract)  
+            return m_dtsExtract(value);
+        return -1;
     }
 
     bool pop(T &value)
@@ -171,7 +173,7 @@ private:
             return false;
         }
 
-        value = m_queue.front();
+        value = std::move(m_queue.front());
         m_queue.pop_front();
         m_condNotFull.wakeOne();
 

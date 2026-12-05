@@ -283,12 +283,12 @@ void Decoder::demuxLoop()
         }
 
         if (packet->stream_index == m_videoStreamIndex) {         // Video packet
-            if (!m_pktVQueue.push(packet)) {
+            if (!m_pktVQueue.push(std::move(packet))) {
                 av_packet_free(&packet);
                 break;
             }
         } else if (packet->stream_index == m_audioStreamIndex) {  // Audio packet
-            if (!m_pktAQueue.push(packet)) {
+            if (!m_pktAQueue.push(std::move(packet))) {
                 av_packet_free(&packet);
                 break;
             }
@@ -323,7 +323,7 @@ bool Decoder::drainVideoFrame(AVFrame *frame)
                 vFrame.frame   = cloneToSharedPtr(frame);
                 vFrame.preview = true;
 
-                m_frameVQueue.push(vFrame);
+                m_frameVQueue.push(std::move(vFrame));
             }
             if (posMs < m_seekTargetMs.load()) {
                 av_frame_unref(frame);
@@ -337,7 +337,7 @@ bool Decoder::drainVideoFrame(AVFrame *frame)
         vFrame.frame = cloneToSharedPtr(frame);
 
         // Push frame to queue
-        if (!m_frameVQueue.push(vFrame)) {
+        if (!m_frameVQueue.push(std::move(vFrame))) {
             // If queue is full
             av_frame_unref(frame);
             return false;
@@ -439,7 +439,7 @@ bool Decoder::drainAudioFrame(AVFrame *frame)
         aFrame.samples.resize(samples * m_channels);
 
         // Push frame to queue
-        if (!m_frameAQueue.push(aFrame)) {
+        if (!m_frameAQueue.push(std::move(aFrame))) {
             // If queue is full
             av_frame_unref(frame);
             return false;
@@ -730,9 +730,9 @@ bool Decoder::getNextVFrame(videoFrame &vFrame)
     return m_frameVQueue.pop(vFrame);
 }
 
-bool Decoder::peekNextVFrame(videoFrame &vFrame)
+int64_t Decoder::peekNextPosMs()
 {
-    return m_frameVQueue.peek(vFrame);
+    return m_frameVQueue.peekPosMs();
 }
 
 bool Decoder::getNextAFrame(audioFrame &aFrame)

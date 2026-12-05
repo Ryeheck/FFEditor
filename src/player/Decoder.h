@@ -26,7 +26,7 @@ struct AVFrameDeleter {
     void operator()(AVFrame *f) const {  av_frame_free(&f);  }
 };
 
-using AVFramePtr = std::shared_ptr<AVFrame>;
+using AVFramePtr = std::unique_ptr<AVFrame, AVFrameDeleter>;
 
 struct videoFrame {
     AVFramePtr frame = nullptr;
@@ -49,7 +49,7 @@ public:
 
     bool getNextVFrame(videoFrame &vFrame);
     bool getNextAFrame(audioFrame &aFrame);
-    bool peekNextVFrame(videoFrame &vFrame);
+    int64_t peekNextPosMs();
 
 public slots:
     void stop();
