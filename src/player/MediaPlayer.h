@@ -3,12 +3,14 @@
 
 #include "AudioOutput.h"
 #include "Decoder.h"
+#include "VideoWidget.h"
 
 #include <QImage>
 #include <QThread>
 #include <QTimer>
 #include <qobject.h>
 #include <qtypes.h>
+#include <qwidget.h>
 
 extern "C" {
 #include <libavcodec/avcodec.h>
@@ -21,22 +23,27 @@ enum class playbackState {
     Paused
 };
 
-class MediaPlayer : public QObject
+enum withAudio {
+    No,
+    Yes
+};
+
+class MediaPlayer : public QWidget
 {
     Q_OBJECT
 
 public:
-    explicit MediaPlayer(QObject *parent = nullptr);
+    explicit MediaPlayer(QWidget *parent = nullptr);
     ~MediaPlayer() override;
 
 
-    bool loadVideo(const QString &path);
+    bool loadVideo(const QString &path, withAudio audio = withAudio::Yes);
     void pause();
     void play();
     void stop();
     void playPause();
     void clear();
-    void editStart(const QString &path);
+    void editStart();
 public slots:
 
 private slots:
@@ -56,6 +63,7 @@ private:
     AudioOutput *m_audio  = nullptr;
     Decoder *m_decoder    = nullptr; 
     QTimer *m_renderTimer = nullptr;
+    VideoWidget *m_video  = nullptr;
 
     playbackState m_state = playbackState::Stopped;
     

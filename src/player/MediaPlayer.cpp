@@ -1,5 +1,6 @@
 #include "MediaPlayer.h"
 #include "AudioOutput.h"
+#include "VideoWidget.h"
 #include "Decoder.h"
 #include "../EventBus.h"
 
@@ -10,11 +11,15 @@
 #include <QImage>
 #include <QTimer>
 #include <qtypes.h>
+#include <qwidget.h>
 
-MediaPlayer::MediaPlayer(QObject *parent)
-    : QObject(parent)
+MediaPlayer::MediaPlayer(QWidget *parent)
+    : QWidget(parent)
 {
     m_renderTimer = new QTimer(this);
+    m_video = new VideoWidget();
+    m_video->show();
+
     connect(m_renderTimer, &QTimer::timeout, this, &MediaPlayer::processNextFrame);
 
     connect(&EventBus::instance(), &EventBus::decoderFinished, this, &MediaPlayer::cleanupDecoder);
@@ -24,30 +29,18 @@ void MediaPlayer::processNextFrame()
 {
     if (!m_decoder)  return;
     
-    videoFrame vFrame;
-    if (!m_decoder->peekNextVFrame(vFrame)) {
+    qint64 vPosMs = m_decoder->peekNextPosMs();
+    if (vPosMs == -1) {
         // Queue empty, wait 5 ms 
         m_renderTimer->start(5);
         return;
     }
 
-    // EOF
-    if (!vFrame.frame) {
-        stop();
-        return;
-    }
+    qint64 aPosMs = m_audio ? m_audio->getAudioClockMs() : vPosMs;
+    int diffMs    = vPosMs - aPosMs;
 
-    // Preview
-    if (vFrame.preview) {
-        qDebug() << "Its preview!";
-        m_decoder->getNextVFrame(vFrame);
-        emit EventBus::instance().frameChanged(vFrame.frame);
-        m_renderTimer->start(0);
-    }
+    videoFrame vFrame;
 
-    qint64 aPosMs = m_audio ? m_audio->getAudioClockMs() : vFrame.posMs;
-    int diffMs    = vFrame.posMs - aPosMs;
-    
     /* Range [-50 ; 20] ms */
     // Videoframe is 50 ms behind
     if (diffMs < -50) {
@@ -64,17 +57,32 @@ void MediaPlayer::processNextFrame()
         return;
     }
 
-    // Everything is ok
     m_decoder->getNextVFrame(vFrame);
-    emit EventBus::instance().frameChanged(vFrame.frame);
+    
+    // EOF
+    if (!vFrame.frame) {
+        stop();
+        return;
+    }
+
+    // Preview
+    if (vFrame.preview) {
+        qDebug() << "Its preview!";
+        
+        m_video->setFrame(std::move(vFrame.frame));
+        m_renderTimer->start(0);
+    }
+    
+    // Everything is ok
+    m_video->setFrame(std::move(vFrame.frame));
     emit EventBus::instance().positionChanged(aPosMs);
     
     // Next frame
     int nextDelay = m_renderMs; // Is default 
-    videoFrame nextVFrame;
+    qint64 vNextPos = m_decoder->peekNextPosMs();
 
-    if (m_decoder->peekNextVFrame(nextVFrame) && nextVFrame.frame) {
-        nextDelay = nextVFrame.posMs - vFrame.posMs;
+    if (vNextPos) {
+        nextDelay = vNextPos - vFrame.posMs;
     }
 
     int delay = std::max(1, nextDelay + diffMs);
@@ -165,7 +173,7 @@ void MediaPlayer::clear()
     
 }
 
-bool MediaPlayer::loadVideo(const QString &path) 
+bool MediaPlayer::loadVideo(const QString &path, withAudio audio) 
 {
     cleanupAudio();
     clear();
@@ -180,8 +188,7 @@ bool MediaPlayer::loadVideo(const QString &path)
         clear();
         return false;
     }
-
-    if (!m_audio) {
+    if (audio && !m_audio) {
         qDebug() << "Core: Init audio..";
         if (!initAudio())
             return false;
@@ -253,19 +260,18 @@ void MediaPlayer::pause()
     emit EventBus::instance().playbackChanged(m_state);
 }
 
-void MediaPlayer::editStart(const QString &path)
+void MediaPlayer::editStart()
 {
-    
-    loadVideo(path);
-
+    qDebug() << "Comming soon!";
+    play();
 }
 
 MediaPlayer::~MediaPlayer()
 {
     clear();
-    
+
     cleanupAudio();
     cleanupDecoder();
-    
-    qDebug() << "MediaPlayer destroy";
+
+    qDebug() << "MediaPlayer destroyed";
 }
