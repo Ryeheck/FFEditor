@@ -3,7 +3,6 @@
 #include "painter/CustomVolume.h"
 #include "painter/CustomPlayhead.hpp"
 #include "../player/MediaPlayer.h"
-#include "../player/VideoWidget.h"
 #include "../EventBus.h"
 #include "animations/anim.hpp"
 
@@ -37,8 +36,7 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
     player      = new MediaPlayer(this);
     connect(&EventBus::instance(), &EventBus::playbackChanged, this, &MainWindow::setPlayback);
 
-    videoWidget = new VideoWidget(this);
-    MainLayout->addWidget(videoWidget, 1);
+    MainLayout->addWidget(player, 1);
 
     loader = new MediaLoader(this);
     connect(&EventBus::instance(), &EventBus::startPlayRequested, this, [this] (const QString &path) {
@@ -55,8 +53,12 @@ MainWindow::MainWindow(QWidget *parent) : QMainWindow(parent)
      // Edit tools
     connect(&EventBus::instance(), &EventBus::startEditRequested, this, [this] (const QString &path) {
         QString filepath = path;
-
-        player->editStart(filepath);
+        
+        if (!player->loadVideo(filepath, withAudio::No)) {
+            qDebug() << "mainwn: Couldn't load video";
+            return;
+        }
+        player->editStart();
         loader->hide();
     });
 
