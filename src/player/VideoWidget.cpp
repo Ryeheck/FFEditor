@@ -1,24 +1,25 @@
 #include "VideoWidget.h"
-#include "../EventBus.h"
 
 #include <QWidget>
 #include <QOpenGLFunctions_3_3_Core>
 #include <QOpenGLWidget>
+#include <qmutex.h>
 #include <qopengltexture.h>
 #include <QOpenGLPixelTransferOptions>
 
 VideoWidget::VideoWidget(QWidget *parent) : QOpenGLWidget(parent)
 {
-    connect(&EventBus::instance(), &EventBus::frameChanged, this, &VideoWidget::setFrame);
-
     setMouseTracking(true);
 }
-void VideoWidget::setFrame(const AVFramePtr &vFrame)
+
+void VideoWidget::setFrame(AVFramePtr frame)
 {
-    if (!vFrame)  return;
-    
-    m_frame = vFrame;
-    isNewFrame.store(true);
+    if (!frame)  return;
+    {
+        QMutexLocker locker(&m_frameMutex);
+        m_frame = std::move(frame);
+        isNewFrame.store(true);
+    }
 
     update();
 }
@@ -128,7 +129,7 @@ void VideoWidget::resizeGL(int w, int h)
 
 void VideoWidget::paintGL() 
 {
-    glClear(GL_COLOR_BUFFER_BIT);
+    QMutexLocker locker(&m_frameMutex);
 
     if (!m_frame) {
         qDebug() << "OpenGL hasn't frame";

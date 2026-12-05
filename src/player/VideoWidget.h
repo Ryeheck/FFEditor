@@ -23,9 +23,9 @@ public:
     void initializeGL() override; 
     void resizeGL(int w, int h) override;
     void paintGL() override; 
-
+    void setFrame(AVFramePtr frame);
 public slots:
-    void setFrame(const AVFramePtr &vFrame);
+    
 
 protected:
     
@@ -35,6 +35,8 @@ private:
     void createTextures(int width, int height);
     void uploadFrame();
     void cleanupGL();
+
+    QMutex m_frameMutex;
 
     // OpenGL
     QOpenGLTexture *m_tex[3] = {nullptr, nullptr, nullptr};
